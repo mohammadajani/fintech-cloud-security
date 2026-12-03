@@ -2,7 +2,7 @@
 
 **Mohammad Husain ajani · Cloud Development · Modular Assignment 4**
 
-The prototype protects a fictional transaction export and reports repeated failed logins. The design, security snippets, deployment instructions, and test evidence are included here. The consolidated report and short answer are in `submission/`.
+The prototype protects a fictional transaction export and reports repeated failed logins. The design, security snippets, deployment instructions, and test evidence are included here. The consolidated report is in `submission/`.
 
 ## Repository contents
 
