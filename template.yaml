@@ -1,0 +1,146 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Module 4 fintech cloud security prototype
+
+Globals:
+  Function:
+    CodeUri: src/
+    Runtime: python3.12
+    Timeout: 10
+
+Resources:
+  Pool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+  Client:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref Pool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+  ReaderGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: TransactionReader
+      UserPoolId: !Ref Pool
+  AnalystGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: SecurityAnalyst
+      UserPoolId: !Ref Pool
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: demo
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              audience:
+                - !Ref Client
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${Pool}'
+
+  DataKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: Encrypts the demo transaction CSV
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: EnableAccountIAMPolicies
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: 'kms:*'
+            Resource: '*'
+  TransactionBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt DataKey.Arn
+  TransactionTransportPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref TransactionBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt TransactionBucket.Arn
+              - !Sub '${TransactionBucket.Arn}/*'
+            Condition:
+              Bool:
+                'aws:SecureTransport': 'false'
+
+  TransactionsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.transactions
+      Environment:
+        Variables:
+          TRANSACTION_BUCKET: !Ref TransactionBucket
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${TransactionBucket.Arn}/data/Customer_Transactions.csv'
+            - Effect: Allow
+              Action: kms:Decrypt
+              Resource: !GetAtt DataKey.Arn
+              Condition:
+                StringEquals:
+                  'kms:ViaService': !Sub 's3.${AWS::Region}.${AWS::URLSuffix}'
+                  'kms:EncryptionContext:aws:s3:arn': !Sub '${TransactionBucket.Arn}/data/Customer_Transactions.csv'
+      Events:
+        Read:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Method: GET
+            Path: /transactions
+            PayloadFormatVersion: '2.0'
+
+  AlertsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.alerts
+      Events:
+        Read:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Method: GET
+            Path: /alerts
+            PayloadFormatVersion: '2.0'
+
+Outputs:
+  ApiUrl:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}/demo'
+  UserPoolId:
+    Value: !Ref Pool
+  ClientId:
+    Value: !Ref Client
+  Bucket:
+    Value: !Ref TransactionBucket
+  KeyArn:
+    Value: !GetAtt DataKey.Arn

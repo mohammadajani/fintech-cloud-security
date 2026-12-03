@@ -1,0 +1,14 @@
+test_alerts_role (test_security.SecurityChecks) ... ok
+test_analyst_denied_before_storage_access (test_security.SecurityChecks) ... ok
+test_failures_outside_window (test_security.SecurityChecks) ... ok
+test_five_minute_boundary_and_unsorted_input (test_security.SecurityChecks) ... ok
+test_fixture_has_one_alert (test_security.SecurityChecks) ... ok
+test_id_token_denied (test_security.SecurityChecks) ... ok
+test_isolated_failure (test_security.SecurityChecks) ... ok
+test_missing_verified_claims_denied (test_security.SecurityChecks) ... ok
+test_reader_allowed (test_security.SecurityChecks) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.001s
+
+OK

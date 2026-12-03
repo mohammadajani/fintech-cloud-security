@@ -1,0 +1,13 @@
+{
+  "events_reviewed": 7,
+  "alerts": [
+    {
+      "source_ip": "192.0.2.10",
+      "failed_logins": 5,
+      "window_minutes": 5,
+      "first_failure": "2026-12-01T10:00:00+00:00",
+      "detected_at": "2026-12-01T10:04:00+00:00",
+      "recommended_response": "Review sign-in activity and consider rate limiting"
+    }
+  ]
+}
